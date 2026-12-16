@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Retiradas</title>
 <script>
-const cdn = 'https://' + 'https://unpkg.com';
-document.write('<link rel="stylesheet" href="' + cdn + 'leaflet.css"/>');
-document.write('<script src="' + cdn + 'leaflet.js"><\/script>');
+(function(){
+  var s = ['htt','ps://','unpkg','.com/leaflet@1.9.4/dist/leaflet'].join('');
+  document.write('<link rel="stylesheet" href="'+s+'.css"/>');
+  document.write('<script src="'+s+'.js"><\/script>');
+})();
 </script>
 <style>
 *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
@@ -22,7 +24,7 @@ textarea{width:100%;height:95px;border:1px solid #cbd5e1;border-radius:8px;paddi
 button{border:0;border-radius:8px;padding:11px;font-weight:700;font-size:14px;cursor:pointer}
 .b-gray{background:#e2e8f0;color:#0f172a;flex:1}
 .b-green{background:#16a34a;color:#fff;flex:2}
-#map{height:300px;width:100%;border-radius:10px;z-index:1}
+#map{height:320px;width:100%;border-radius:10px;z-index:1}
 .tabs{display:flex;gap:8px;margin-bottom:12px}
 .tab{flex:1;padding:10px;background:#e2e8f0;color:#334155;border-radius:8px}
 .tab.on{background:#0f172a;color:#fff}
@@ -42,29 +44,29 @@ button{border:0;border-radius:8px;padding:11px;font-weight:700;font-size:14px;cu
 </style>
 </head>
 <body>
-<header><h1>📦 Retiradas</h1><span class="badge" id="cnt">0 pendentes</span></header>
+<header><h1>Retiradas</h1><span class="badge" id="cnt">0 pendentes</span></header>
 <div class="wrap">
   <div class="card">
     <div class="cbar"><span>Cidade:</span><input id="city" value="Ourinhos, SP" onchange="localStorage.setItem('rcity',this.value)"></div>
     <textarea id="txt" placeholder="Cole a mensagem do Zap aqui..."></textarea>
     <div class="row">
-      <button class="b-gray" onclick="pasteTxt()">📋 Colar</button>
-      <button class="b-green" onclick="addOS()">➕ Salvar OS</button>
+      <button class="b-gray" onclick="pasteTxt()">Colar</button>
+      <button class="b-green" onclick="addOS()">+ Salvar OS</button>
     </div>
     <div id="msg"></div>
   </div>
   <div class="tabs">
-    <button class="tab on" id="tList" onclick="goTab(0)">📋 Lista</button>
-    <button class="tab" id="tMap" onclick="goTab(1)">🗺️ Mapa</button>
+    <button class="tab on" id="tList" onclick="goTab(0)">Lista</button>
+    <button class="tab" id="tMap" onclick="goTab(1)">Mapa</button>
   </div>
   <div id="boxMap" class="card" style="display:none"><div id="map"></div></div>
   <div id="boxList"></div>
 </div>
 <script>
-let db=JSON.parse(localStorage.getItem('rdb')||'[]'),map,layer;
+var db=JSON.parse(localStorage.getItem('rdb')||'[]'),map,layer;
 if(localStorage.getItem('rcity'))document.getElementById('city').value=localStorage.getItem('rcity');
 
-function note(t){const m=document.getElementById('msg');m.textContent=t;setTimeout(()=>{if(m.textContent===t)m.textContent=''},4000)}
+function note(t){var m=document.getElementById('msg');m.textContent=t;setTimeout(function(){if(m.textContent===t)m.textContent=''},4000)}
 
 async function pasteTxt(){
   try{document.getElementById('txt').value=await navigator.clipboard.readText();note('Colado! Toque em Salvar OS.')}
@@ -72,26 +74,27 @@ async function pasteTxt(){
 }
 
 function parseZap(t){
-  const ls=t.split('\n').map(x=>x.trim()).filter(Boolean),used=new Set();
-  let nome='',end='',os='',tel='';
-  ls.forEach((l,i)=>{
-    if(/^os\s*[:\-]?\s*\d+/i.test(l)){os=l.replace(/^os\s*[:\-]?\s*/i,'').trim();used.add(i)}
-    else{const d=l.replace(/\D/g,'');if(d.length>=10&&d.length<=13&&!used.has(i)){tel=d;used.add(i)}}
+  var ls=t.split('\n').map(function(x){return x.trim()}).filter(Boolean),used={};
+  var nome='',end='',os='',tel='';
+  ls.forEach(function(l,i){
+    if(/^os\s*[:\-]?\s*\d+/i.test(l)){os=l.replace(/^os\s*[:\-]?\s*/i,'').trim();used[i]=1}
+    else{var d=l.replace(/\D/g,'');if(d.length>=10&&d.length<=13&&!used[i]){tel=d;used[i]=1}}
   });
-  const rem=ls.filter((_,i)=>!used.has(i));
+  var rem=ls.filter(function(_,i){return!used[i]});
   if(rem[0])nome=rem[0];
   if(rem.length>1)end=rem.slice(1).join(', ');
-  return{nome,end,os,tel};
+  return{nome:nome,end:end,os:os,tel:tel};
 }
 
 async function geo(end){
-  const c=document.getElementById('city').value.trim();
-  const clean=end.replace(/\b(casa|ap|apto|apartamento|bloco|fundos)\s*\w+/gi,'').trim();
-  const api='https://'+'nominatim.openstreetmap.org/search?format=json&limit=1&q=';
-  for(const q of [`${clean}, ${c}, Brasil`,`${end}, ${c}, Brasil`]){
+  var c=document.getElementById('city').value.trim();
+  var clean=end.replace(/\b(casa|ap|apto|apartamento|bloco|fundos)\s*\w+/gi,'').trim();
+  var api=['htt','ps://nominatim.openstreet','map.org/search?format=json&limit=1&q='].join('');
+  var list=[clean+', '+c+', Brasil',end+', '+c+', Brasil'];
+  for(var i=0;i<list.length;i++){
     try{
-      const r=await fetch(api+encodeURIComponent(q));
-      const j=await r.json();
+      var r=await fetch(api+encodeURIComponent(list[i]));
+      var j=await r.json();
       if(j&&j[0])return{lat:+j[0].lat,lon:+j[0].lon};
     }catch(e){}
   }
@@ -99,40 +102,31 @@ async function geo(end){
 }
 
 async function addOS(){
-  const raw=document.getElementById('txt').value.trim();
+  var raw=document.getElementById('txt').value.trim();
   if(!raw)return note('Cole o texto primeiro!');
-  const p=parseZap(raw);
-  if(!p.nome&&!p.end)return note('Texto inválido.');
-  note('Localizando no mapa...');
-  const g=p.end?await geo(p.end):null;
-  db.unshift({id:Date.now(),nome:p.nome||'Sem nome',end:p.end||'Sem endereço',os:p.os||'S/N',tel:p.tel||'',lat:g?g.lat:null,lon:g?g.lon:null,done:false});
+  var p=parseZap(raw);
+  if(!p.nome&&!p.end)return note('Texto invalido.');
+  note('Salvando e buscando no mapa...');
+  var g=null;
+  try{g=p.end?await geo(p.end):null}catch(e){}
+  db.unshift({id:Date.now(),nome:p.nome||'Sem nome',end:p.end||'Sem endereco',os:p.os||'S/N',tel:p.tel||'',lat:g?g.lat:null,lon:g?g.lon:null,done:false});
   save();document.getElementById('txt').value='';
-  note(g?'✅ Salvo e marcado no mapa!':'⚠️ Salvo (endereço aproximado)');
+  note(g?'Salvo e marcado no mapa!':'Salvo! (Use Abrir GPS para navegar)');
   render();
 }
 
 function save(){localStorage.setItem('rdb',JSON.stringify(db));render()}
-function tog(id){db=db.map(x=>x.id===id?{...x,done:!x.done}:x);save()}
-function del(id){if(confirm('Apagar OS?')){db=db.filter(x=>x.id!==id);save()}}
-function fmtTel(t){return t.length===11?`(${t.slice(0,2)}) ${t.slice(2,7)}-${t.slice(7)}`:t.length===10?`(${t.slice(0,2)}) ${t.slice(2,6)}-${t.slice(6)}`:t}
-function zapUrl(t,n,o){const c=t.startsWith('55')?t:'55'+t;return'https://'+'wa.me/'+c+'?text='+encodeURIComponent(`Olá ${n}, tudo bem? Sou técnico referente à retirada da OS ${o}.`)}
-function gpsUrl(e){return'https://'+'https://google.com(e+', '+document.getElementById('city').value)}
+function tog(id){db=db.map(function(x){return x.id===id?Object.assign({},x,{done:!x.done}):x});save()}
+function del(id){if(confirm('Apagar OS?')){db=db.filter(function(x){return x.id!==id});save()}}
+function fmtTel(t){return t.length===11?'('+t.slice(0,2)+') '+t.slice(2,7)+'-'+t.slice(7):t.length===10?'('+t.slice(0,2)+') '+t.slice(2,6)+'-'+t.slice(6):t}
+function zapUrl(t,n,o){var c=t.indexOf('55')===0?t:'55'+t;return['htt','ps://wa','.me/',c,'?text='].join('')+encodeURIComponent('Ola '+n+', tudo bem? Sou tecnico referente a retirada da OS '+o+'.')}
+function gpsUrl(e){return['htt','ps://www.goo','https://gle.com'].join('')+encodeURIComponent(e+', '+document.getElementById('city').value)}
 
 function render(){
-  const p=db.filter(x=>!x.done).length;
-  document.getElementById('cnt').textContent=`${p} pendente${p===1?'':'s'}`;
-  const box=document.getElementById('boxList');
-  box.innerHTML=db.length?db.map(x=>`
-    <div class="card item ${x.done?'done':''}">
-      <div class="top"><b>${x.nome}</b><span class="os">OS: ${x.os}</span></div>
-      <div class="addr">📍 ${x.end}</div>
-      <div class="acts">
-        ${x.tel?`<a class="a-zap" href="${zapUrl(x.tel,x.nome,x.os)}" target="_blank">💬 ${fmtTel(x.tel)}</a>`:''}
-        <a class="a-gps" href="${gpsUrl(x.end)}" target="_blank">🧭 GPS</a>
-        <button class="a-btn" onclick="tog(${x.id})">${x.done?'↩️ Reabrir':'✅ Concluir'}</button>
-        <button class="a-del" onclick="del(${x.id})">🗑️</button>
-      </div>
-    </div>`).join(''):'<div class="card" style="text-align:center;color:#64748b">Nenhuma retirada salva.</div>';
+  var p=db.filter(function(x){return!x.done}).length;
+  document.getElementById('cnt').textContent=p+' pendente'+(p===1?'':'s');
+  var box=document.getElementById('boxList');
+  box.innerHTML=db.length?db.map(function(x){return'<div class="card item '+(x.done?'done':'')+'"><div class="top"><b>'+x.nome+'</b><span class="os">OS: '+x.os+'</span></div><div class="addr">'+x.end+'</div><div class="acts">'+(x.tel?'<a class="a-zap" href="'+zapUrl(x.tel,x.nome,x.os)+'" target="_blank">Zap: '+fmtTel(x.tel)+'</a>':'')+'<a class="a-gps" href="'+gpsUrl(x.end)+'" target="_blank">Abrir GPS</a><button class="a-btn" onclick="tog('+x.id+')">'+(x.done?'Reabrir':'Concluir')+'</button><button class="a-del" onclick="del('+x.id+')">Excluir</button></div></div>'}).join(''):'<div class="card" style="text-align:center;color:#64748b">Nenhuma retirada salva.</div>';
   drawMap();
 }
 
@@ -142,26 +136,27 @@ function goTab(m){
   document.getElementById('tMap').classList.toggle('on',!!m);
   document.getElementById('tList').classList.toggle('on',!m);
   if(m){
-    if(!map){
+    if(!map&&window.L){
       map=L.map('map').setView([-22.9797,-49.8706],13);
-      L.tileLayer('https://'+'{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
+      var tile=['htt','ps://{s}.tile.openstreet','map.org/{z}/{x}/{y}.png'].join('');
+      L.tileLayer(tile,{attribution:'OSM'}).addTo(map);
       layer=L.layerGroup().addTo(map);
     }
-    setTimeout(()=>{map.invalidateSize();drawMap()},150);
+    if(map)setTimeout(function(){map.invalidateSize();drawMap()},150);
   }
 }
 
 function drawMap(){
   if(!map||!layer)return;
   layer.clearLayers();
-  const pts=[];
-  db.filter(x=>!x.done&&x.lat&&x.lon).forEach(x=>{
-    L.marker([x.lat,x.lon]).addTo(layer).bindPopup(`<b>${x.nome}</b><br>OS: ${x.os}<br>${x.end}<br><br><a href="${gpsUrl(x.end)}" target="_blank"><b>🧭 Abrir no GPS</b></a>`);
+  var pts=[];
+  db.filter(function(x){return!x.done&&x.lat&&x.lon}).forEach(function(x){
+    L.marker([x.lat,x.lon]).addTo(layer).bindPopup('<b>'+x.nome+'</b><br>OS: '+x.os+'<br>'+x.end+'<br><br><a href="'+gpsUrl(x.end)+'" target="_blank"><b>Abrir no GPS</b></a>');
     pts.push([x.lat,x.lon]);
   });
   if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:15});
 }
 render();
 </script>
-
-
+</body>
+</html>
