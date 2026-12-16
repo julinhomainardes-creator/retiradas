@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Retiradas</title>
+<script>
+const cdn = 'https://' + 'https://unpkg.com';
+document.write('<link rel="stylesheet" href="' + cdn + 'leaflet.css"/>');
+document.write('<script src="' + cdn + 'leaflet.js"><\/script>');
+</script>
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+body{margin:0;background:#f1f5f9;color:#0f172a;padding-bottom:30px}
+header{background:#0f172a;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:1000;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:18px}
+.badge{background:#16a34a;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.wrap{padding:12px;max-width:600px;margin:0 auto}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;border:1px solid #e2e8f0}
+textarea{width:100%;height:95px;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:14px}
+.row{display:flex;gap:8px;margin-top:8px}
+button{border:0;border-radius:8px;padding:11px;font-weight:700;font-size:14px;cursor:pointer}
+.b-gray{background:#e2e8f0;color:#0f172a;flex:1}
+.b-green{background:#16a34a;color:#fff;flex:2}
+#map{height:300px;width:100%;border-radius:10px;z-index:1}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:10px;background:#e2e8f0;color:#334155;border-radius:8px}
+.tab.on{background:#0f172a;color:#fff}
+.item{border-left:4px solid #16a34a}
+.item.done{border-left-color:#94a3b8;opacity:.6}
+.top{display:flex;justify-content:space-between;align-items:center}
+.os{background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px}
+.addr{font-size:14px;color:#334155;margin:6px 0}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.a-zap{background:#dcfce7;color:#166534;text-decoration:none;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
+.a-gps{background:#dbeafe;color:#1e40af;text-decoration:none;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
+.a-btn{background:#f1f5f9;color:#334155;padding:8px 10px;font-size:13px}
+.a-del{background:#fee2e2;color:#991b1b;padding:8px 10px;font-size:13px}
+.cbar{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:13px;color:#64748b}
+.cbar input{flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px}
+#msg{font-size:12px;color:#2563eb;margin-top:6px;font-weight:600}
+</style>
+</head>
+<body>
+<header><h1>📦 Retiradas</h1><span class="badge" id="cnt">0 pendentes</span></header>
+<div class="wrap">
+  <div class="card">
+    <div class="cbar"><span>Cidade:</span><input id="city" value="Ourinhos, SP" onchange="localStorage.setItem('rcity',this.value)"></div>
+    <textarea id="txt" placeholder="Cole a mensagem do Zap aqui..."></textarea>
+    <div class="row">
+      <button class="b-gray" onclick="pasteTxt()">📋 Colar</button>
+      <button class="b-green" onclick="addOS()">➕ Salvar OS</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" id="tList" onclick="goTab(0)">📋 Lista</button>
+    <button class="tab" id="tMap" onclick="goTab(1)">🗺️ Mapa</button>
+  </div>
+  <div id="boxMap" class="card" style="display:none"><div id="map"></div></div>
+  <div id="boxList"></div>
+</div>
+<script>
+let db=JSON.parse(localStorage.getItem('rdb')||'[]'),map,layer;
+if(localStorage.getItem('rcity'))document.getElementById('city').value=localStorage.getItem('rcity');
+
+function note(t){const m=document.getElementById('msg');m.textContent=t;setTimeout(()=>{if(m.textContent===t)m.textContent=''},4000)}
+
+async function pasteTxt(){
+  try{document.getElementById('txt').value=await navigator.clipboard.readText();note('Colado! Toque em Salvar OS.')}
+  catch(e){note('Toque na caixa acima e escolha Colar.')}
+}
+
+function parseZap(t){
+  const ls=t.split('\n').map(x=>x.trim()).filter(Boolean),used=new Set();
+  let nome='',end='',os='',tel='';
+  ls.forEach((l,i)=>{
+    if(/^os\s*[:\-]?\s*\d+/i.test(l)){os=l.replace(/^os\s*[:\-]?\s*/i,'').trim();used.add(i)}
+    else{const d=l.replace(/\D/g,'');if(d.length>=10&&d.length<=13&&!used.has(i)){tel=d;used.add(i)}}
+  });
+  const rem=ls.filter((_,i)=>!used.has(i));
+  if(rem[0])nome=rem[0];
+  if(rem.length>1)end=rem.slice(1).join(', ');
+  return{nome,end,os,tel};
+}
+
+async function geo(end){
+  const c=document.getElementById('city').value.trim();
+  const clean=end.replace(/\b(casa|ap|apto|apartamento|bloco|fundos)\s*\w+/gi,'').trim();
+  const api='https://'+'nominatim.openstreetmap.org/search?format=json&limit=1&q=';
+  for(const q of [`${clean}, ${c}, Brasil`,`${end}, ${c}, Brasil`]){
+    try{
+      const r=await fetch(api+encodeURIComponent(q));
+      const j=await r.json();
+      if(j&&j[0])return{lat:+j[0].lat,lon:+j[0].lon};
+    }catch(e){}
+  }
+  return null;
+}
+
+async function addOS(){
+  const raw=document.getElementById('txt').value.trim();
+  if(!raw)return note('Cole o texto primeiro!');
+  const p=parseZap(raw);
+  if(!p.nome&&!p.end)return note('Texto inválido.');
+  note('Localizando no mapa...');
+  const g=p.end?await geo(p.end):null;
+  db.unshift({id:Date.now(),nome:p.nome||'Sem nome',end:p.end||'Sem endereço',os:p.os||'S/N',tel:p.tel||'',lat:g?g.lat:null,lon:g?g.lon:null,done:false});
+  save();document.getElementById('txt').value='';
+  note(g?'✅ Salvo e marcado no mapa!':'⚠️ Salvo (endereço aproximado)');
+  render();
+}
+
+function save(){localStorage.setItem('rdb',JSON.stringify(db));render()}
+function tog(id){db=db.map(x=>x.id===id?{...x,done:!x.done}:x);save()}
+function del(id){if(confirm('Apagar OS?')){db=db.filter(x=>x.id!==id);save()}}
+function fmtTel(t){return t.length===11?`(${t.slice(0,2)}) ${t.slice(2,7)}-${t.slice(7)}`:t.length===10?`(${t.slice(0,2)}) ${t.slice(2,6)}-${t.slice(6)}`:t}
+function zapUrl(t,n,o){const c=t.startsWith('55')?t:'55'+t;return'https://'+'wa.me/'+c+'?text='+encodeURIComponent(`Olá ${n}, tudo bem? Sou técnico referente à retirada da OS ${o}.`)}
+function gpsUrl(e){return'https://'+'https://google.com(e+', '+document.getElementById('city').value)}
+
+function render(){
+  const p=db.filter(x=>!x.done).length;
+  document.getElementById('cnt').textContent=`${p} pendente${p===1?'':'s'}`;
+  const box=document.getElementById('boxList');
+  box.innerHTML=db.length?db.map(x=>`
+    <div class="card item ${x.done?'done':''}">
+      <div class="top"><b>${x.nome}</b><span class="os">OS: ${x.os}</span></div>
+      <div class="addr">📍 ${x.end}</div>
+      <div class="acts">
+        ${x.tel?`<a class="a-zap" href="${zapUrl(x.tel,x.nome,x.os)}" target="_blank">💬 ${fmtTel(x.tel)}</a>`:''}
+        <a class="a-gps" href="${gpsUrl(x.end)}" target="_blank">🧭 GPS</a>
+        <button class="a-btn" onclick="tog(${x.id})">${x.done?'↩️ Reabrir':'✅ Concluir'}</button>
+        <button class="a-del" onclick="del(${x.id})">🗑️</button>
+      </div>
+    </div>`).join(''):'<div class="card" style="text-align:center;color:#64748b">Nenhuma retirada salva.</div>';
+  drawMap();
+}
+
+function goTab(m){
+  document.getElementById('boxMap').style.display=m?'block':'none';
+  document.getElementById('boxList').style.display=m?'none':'block';
+  document.getElementById('tMap').classList.toggle('on',!!m);
+  document.getElementById('tList').classList.toggle('on',!m);
+  if(m){
+    if(!map){
+      map=L.map('map').setView([-22.9797,-49.8706],13);
+      L.tileLayer('https://'+'{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM'}).addTo(map);
+      layer=L.layerGroup().addTo(map);
+    }
+    setTimeout(()=>{map.invalidateSize();drawMap()},150);
+  }
+}
+
+function drawMap(){
+  if(!map||!layer)return;
+  layer.clearLayers();
+  const pts=[];
+  db.filter(x=>!x.done&&x.lat&&x.lon).forEach(x=>{
+    L.marker([x.lat,x.lon]).addTo(layer).bindPopup(`<b>${x.nome}</b><br>OS: ${x.os}<br>${x.end}<br><br><a href="${gpsUrl(x.end)}" target="_blank"><b>🧭 Abrir no GPS</b></a>`);
+    pts.push([x.lat,x.lon]);
+  });
+  if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:15});
+}
+render();
+</script>
+</body>
+</html>
