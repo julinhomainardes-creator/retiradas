@@ -65,52 +65,6 @@ var U_NOM=C(104,116,116,112,115,58,47,47,110,111,109,105,110,97,116,105,109,46,1
 var U_WA=C(104,116,116,112,115,58,47,47,119,97,46,109,101,47);
 var U_GPS=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,115,101,97,114,99,104,47,63,97,112,105,61,49,38,113,117,101,114,121,61);
 var U_DIR=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,100,105,114,47);
-var U_TILE=C(104,116,116,112,115,58,47,47,123,115,125,46,116,105,108,101,46,111,112,101,110,115,116,114,101,101,116,109,97,112,46,111,114,103,47,123,122,125,47,123,120,125,47,123,121,125,46,112,110,103);
-
-var db=JSON.parse(localStorage.getItem('rdb')||'[]'),map,layer,meM,myPos=null;
-if(localStorage.getItem('rcity'))document.getElementById('city').value=localStorage.getItem('rcity');
-function note(t){var m=document.getElementById('msg');m.textContent=t;setTimeout(function(){if(m.textContent===t)m.textContent=''},4000)}
-async function pasteTxt(){try{document.getElementById('txt').value=await navigator.clipboard.readText();note('Colado! Toque em Salvar OS(s).')}catch(e){note('Segure na caixa e toque em Colar.')}}
-
-function parseMultiZap(t){
-  var blocks=t.trim().split(/\n\s*\n+/).filter(Boolean);
-  var results=[];
-  blocks.forEach(function(blk){
-    var ls=blk.split('\n').map(function(x){return x.trim()}).filter(Boolean),used={},nome='',end='',os='',tels=[];
-    ls.forEach(function(l,i){
-      if(/^os\s*[:\-]?\s*\d+/i.test(l)){os=l.replace(/^os\s*[:\-]?\s*/i,'').trim();used[i]=1}
-      else{var d=l.replace(/\D/g,'');if(d.length>=10&&d.length<=13&&!used[i]){tels.push(d);used[i]=1}}
-    });
-    var rem=ls.filter(function(_,i){return!used[i]});
-    if(rem[0])nome=rem[0];
-    if(rem.length>1)end=rem.slice(1).join(', ');
-    if(nome||end)results.push({nome:nome,end:end,os:os,tels:tels});
-  });
-  return results;
-}
-
-async function geo(end){
-  var c=document.getElementById('city').value.trim();
-  var clean=end.replace(/\b(casa|ap|apto|apartamento|bloco|fundos|n)\s*\w+/gi,'').trim();
-  var qList=[clean+', '+c+', Brasil',end+', '+c+', Brasil'];
-  for(var i=0;i<qList.length;i++){
-    try{var r=await fetch(U_NOM+encodeURIComponent(qList[i])),j=await r.json();if(j&&j[0])return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){}
-  }
-  return null;
-}
-
-async function addOS(){
-  var raw=document.getElementById('txt').value.trim();if(!raw)return note('Cole o texto primeiro!');
-  var list=parseMultiZap(raw);if(!list.length)return note('Texto invalido.');
-  note('Salvando '+list.length+' OS(s) e marcando no mapa...');
-  for(var i=list.length-1;i>=0;i--){
-    var p=list[i];
-    var g=p.end?await geo(p.end):null;
-    db.unshift({id:Date.now()+i,nome:p.nome||'Sem nome',end:p.end||'Sem endereco',os:p.os||'S/N',tels:p.tels,tel:p.tels[0]||'',lat:g?g.lat:null,lon:g?g.lon:null,done:false});
-  }
-  save();document.getElementById('txt').value='';note(list.length+' retirada(s) salva(s)!');
-}
-
 function save(){localStorage.setItem('rdb',JSON.stringify(db));render()}
 function tog(id){db=db.map(function(x){return x.id===id?Object.assign({},x,{done:!x.done}):x});save()}
 function del(id){if(confirm('Apagar OS?')){db=db.filter(function(x){return x.id!==id});save()}}
