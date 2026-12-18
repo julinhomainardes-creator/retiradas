@@ -7,9 +7,9 @@
 <script>
 (function(){
   var c=String.fromCharCode;
-  var base=c(104,116,116,112,115,58,47,47,117,110,112,107,103,46,99,111,109,47,108,101,97,102,108,101,116,64,49,46,57,46,52,47,100,105,115,116,47,108,101,97,102,108,101,116);
-  var l=document.createElement('link');l.rel='stylesheet';l.href=base+'.css';document.head.appendChild(l);
-  var s=document.createElement('script');s.src=base+'.js';document.head.appendChild(s);
+  var u=c(104,116,116,112,115,58,47,47,117,110,112,107,103,46,99,111,109,47,108,101,97,102,108,101,116,64,49,46,57,46,52,47,100,105,115,116,47,108,101,97,102,108,101,116);
+  var l=document.createElement('link');l.rel='stylesheet';l.href=u+'.css';document.head.appendChild(l);
+  var s=document.createElement('script');s.src=u+'.js';document.head.appendChild(s);
 })();
 </script>
 <style>
@@ -20,7 +20,7 @@ header h1{margin:0;font-size:18px}
 .badge{background:#16a34a;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
 .wrap{padding:12px;max-width:600px;margin:0 auto}
 .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;border:1px solid #e2e8f0}
-textarea{width:100%;height:95px;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:14px}
+textarea{width:100%;height:90px;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:14px}
 .row{display:flex;gap:8px;margin-top:8px}
 button{border:0;border-radius:8px;padding:11px;font-weight:700;font-size:14px;cursor:pointer}
 .b-gray{background:#e2e8f0;color:#0f172a;flex:1}
@@ -59,12 +59,63 @@ button{border:0;border-radius:8px;padding:11px;font-weight:700;font-size:14px;cu
       <button class="b-gray" onclick="pasteTxt()">Colar</button>
       <button class="b-green" onclick="addOS()">+ Salvar OS(s)</button>
     </div>
-    <script>
+    <div id="msg"></div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" id="tList" onclick="goTab(0)">Lista</button>
+    <button class="tab" id="tMap" onclick="goTab(1)">Mapa Geral</button>
+  </div>
+  <div id="boxMap" class="card" style="display:none;padding:6px">
+    <div id="mapBox"><div id="map"></div><button class="btn-loc" onclick="centerMe()">◎</button></div>
+    <div id="routeBtn" style="margin-top:8px"></div>
+  </div>
+  <div id="boxList"></div>
+</div>
+<script>
 var C=String.fromCharCode;
 var U_NOM=C(104,116,116,112,115,58,47,47,110,111,109,105,110,97,116,105,109,46,111,112,101,110,115,116,114,101,101,116,109,97,112,46,111,114,103,47,115,101,97,114,99,104,63,102,111,114,109,97,116,61,106,115,111,110,38,108,105,109,105,116,61,49,38,113,61);
 var U_WA=C(104,116,116,112,115,58,47,47,119,97,46,109,101,47);
 var U_GPS=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,115,101,97,114,99,104,47,63,97,112,105,61,49,38,113,117,101,114,121,61);
 var U_DIR=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,100,105,114,47);
+var U_TILE=C(104,116,116,112,115,58,47,47,123,115,125,46,116,105,108,101,46,111,112,101,110,115,116,114,101,101,116,109,97,112,46,111,114,103,47,123,122,125,47,123,120,125,47,123,121,125,46,112,110,103);
+
+var db=JSON.parse(localStorage.getItem('rdb')||'[]'),map,layer,meM,myPos=null;
+if(localStorage.getItem('rcity'))document.getElementById('city').value=localStorage.getItem('rcity');
+function note(t){var m=document.getElementById('msg');m.textContent=t;setTimeout(function(){if(m.textContent===t)m.textContent=''},4000)}
+async function pasteTxt(){try{document.getElementById('txt').value=await navigator.clipboard.readText();note('Colado!')}catch(e){note('Segure na caixa e toque em Colar.')}}
+
+function parseMulti(t){
+  return t.trim().split(/\n\s*\n+/).filter(Boolean).map(function(blk){
+    var ls=blk.split('\n').map(function(x){return x.trim()}).filter(Boolean),used={},nome='',end='',os='',tels=[];
+    ls.forEach(function(l,i){
+      if(/^os\s*[:\-]?\s*\d+/i.test(l)){os=l.replace(/^os\s*[:\-]?\s*/i,'').trim();used[i]=1}
+      else{var d=l.replace(/\D/g,'');if(d.length>=10&&d.length<=13&&!used[i]){tels.push(d);used[i]=1}}
+    });
+    var rem=ls.filter(function(_,i){return!used[i]});
+    if(rem[0])nome=rem[0];if(rem.length>1)end=rem.slice(1).join(', ');
+    return(nome||end)?{nome:nome,end:end,os:os,tels:tels}:null;
+  }).filter(Boolean);
+}
+
+async function geo(end){
+  var c=document.getElementById('city').value.trim(),clean=end.replace(/\b(casa|ap|apto|apartamento|bloco|fundos|n)\s*\w+/gi,'').trim();
+  var qList=[clean+', '+c+', Brasil',end+', '+c+', Brasil'];
+  for(var i=0;i<qList.length;i++){
+    try{var r=await fetch(U_NOM+encodeURIComponent(qList[i])),j=await r.json();if(j&&j[0])return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){}
+  }
+  return null;
+}
+
+async function addOS(){
+  var raw=document.getElementById('txt').value.trim();if(!raw)return note('Cole o texto primeiro!');
+  var list=parseMulti(raw);if(!list.length)return note('Texto invalido.');
+  note('Salvando '+list.length+' OS(s)...');
+  for(var i=list.length-1;i>=0;i--){
+    var p=list[i],g=null;try{g=p.end?await geo(p.end):null}catch(e){}
+    db.unshift({id:Date.now()+i,nome:p.nome||'Sem nome',end:p.end||'Sem endereco',os:p.os||'S/N',tels:p.tels,lat:g?g.lat:null,lon:g?g.lon:null,done:false});
+  }
+  save();document.getElementById('txt').value='';note(list.length+' OS(s) salva(s)!');
+}
 function save(){localStorage.setItem('rdb',JSON.stringify(db));render()}
 function tog(id){db=db.map(function(x){return x.id===id?Object.assign({},x,{done:!x.done}):x});save()}
 function del(id){if(confirm('Apagar OS?')){db=db.filter(function(x){return x.id!==id});save()}}
@@ -81,23 +132,22 @@ function render(){
   var pend=db.filter(function(x){return!x.done});
   document.getElementById('cnt').textContent=pend.length+' pendente'+(pend.length===1?'':'s');
   var box=document.getElementById('boxList');box.innerHTML='';
-  if(!db.length){box.innerHTML='<div class="card" style="text-align:center;color:#64748b">Nenhuma retirada salva.</div>'}
+  if(!db.length)box.innerHTML='<div class="card" style="text-align:center;color:#64748b">Nenhuma retirada salva.</div>';
   db.forEach(function(x){
     var d=document.createElement('div');d.className='card item'+(x.done?' done':'');
     d.innerHTML='<div class="top"><b>'+x.nome+'</b><span class="os">OS: '+x.os+'</span></div><div class="addr">'+x.end+'</div>';
     var acts=document.createElement('div');acts.className='acts';
-    var ts=x.tels&&x.tels.length?x.tels:(x.tel?[x.tel]:[]);
-    ts.forEach(function(num,idx){
-      var bz=document.createElement('button');bz.className='a-zap';bz.textContent='Zap'+(ts.length>1?' '+(idx+1):'')+': '+fmtTel(num);
+    (x.tels||[]).forEach(function(num,idx){
+      var bz=document.createElement('button');bz.className='a-zap';bz.textContent='Zap'+(x.tels.length>1?' '+(idx+1):'')+': '+fmtTel(num);
       bz.onclick=function(){openZap(num,x.nome,x.os)};acts.appendChild(bz);
     });
-    var bg=document.createElement('button');bg.className='a-gps';bg.textContent='Abrir GPS';bg.onclick=function(){openGps(x.end)};acts.appendChild(bg);
+    var bg=document.createElement('button');bg.className='a-gps';bg.textContent='GPS';bg.onclick=function(){openGps(x.end)};acts.appendChild(bg);
     var bd=document.createElement('button');bd.className='a-btn';bd.textContent=x.done?'Reabrir':'Concluir';bd.onclick=function(){tog(x.id)};acts.appendChild(bd);
     var bx=document.createElement('button');bx.className='a-del';bx.textContent='Excluir';bx.onclick=function(){del(x.id)};acts.appendChild(bx);
     d.appendChild(acts);box.appendChild(d);
   });
   var rb=document.getElementById('routeBtn');rb.innerHTML='';
-  if(pend.length){var br=document.createElement('button');br.className='a-gps';br.style.width='100%';br.style.padding='12px';br.textContent='Abrir Rota Completa no Google Maps';br.onclick=openFullRoute;rb.appendChild(br)}
+  if(pend.length){var br=document.createElement('button');br.className='a-gps';br.style.width='100%';br.style.padding='12px';br.textContent='Rota Completa no Google Maps';br.onclick=openFullRoute;rb.appendChild(br)}
   drawMap();
 }
 
