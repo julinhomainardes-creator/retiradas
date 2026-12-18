@@ -2,8 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Retiradas</title>
+<script>
+(function(){
+  var c=String.fromCharCode;
+  var base=c(104,116,116,112,115,58,47,47,117,110,112,107,103,46,99,111,109,47,108,101,97,102,108,101,116,64,49,46,57,46,52,47,100,105,115,116,47,108,101,97,102,108,101,116);
+  var l=document.createElement('link');l.rel='stylesheet';l.href=base+'.css';document.head.appendChild(l);
+  var s=document.createElement('script');s.src=base+'.js';document.head.appendChild(s);
+})();
+</script>
 <style>
 *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
 body{margin:0;background:#f1f5f9;color:#0f172a;padding-bottom:30px}
@@ -26,15 +34,19 @@ button{border:0;border-radius:8px;padding:11px;font-weight:700;font-size:14px;cu
 .os{background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px}
 .addr{font-size:14px;color:#334155;margin:6px 0}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.a-zap{background:#dcfce7;color:#166534;text-decoration:none;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
-.a-gps{background:#dbeafe;color:#1e40af;text-decoration:none;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
+.a-zap{background:#dcfce7;color:#166534;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
+.a-gps{background:#dbeafe;color:#1e40af;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700}
 .a-btn{background:#f1f5f9;color:#334155;padding:8px 10px;font-size:13px}
 .a-del{background:#fee2e2;color:#991b1b;padding:8px 10px;font-size:13px}
 .cbar{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:13px;color:#64748b}
 .cbar input{flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px}
 #msg{font-size:12px;color:#2563eb;margin-top:6px;font-weight:600}
-.map-sel{width:100%;padding:10px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px;margin-bottom:10px;font-weight:600}
-iframe{width:100%;height:340px;border:0;border-radius:10px;background:#e2e8f0}
+#mapBox{position:relative;overflow:hidden;border-radius:10px}
+#map{height:65vh;min-height:400px;width:100%;z-index:1}
+.btn-loc{position:absolute;bottom:16px;right:16px;z-index:999;background:#fff;color:#2563eb;border-radius:50%;width:46px;height:46px;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:20px;padding:0}
+.pin-lbl{background:#0f172a;color:#fff;border:0;border-radius:6px;padding:2px 6px;font-weight:700;font-size:11px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.pin-lbl:before{display:none}
+.me-dot{width:16px;height:16px;background:#2563eb;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
 </style>
 </head>
 <body>
@@ -42,112 +54,132 @@ iframe{width:100%;height:340px;border:0;border-radius:10px;background:#e2e8f0}
 <div class="wrap">
   <div class="card">
     <div class="cbar"><span>Cidade:</span><input id="city" value="Ourinhos, SP" onchange="localStorage.setItem('rcity',this.value)"></div>
-    <textarea id="txt" placeholder="Cole a mensagem do Zap aqui..."></textarea>
+    <textarea id="txt" placeholder="Cole 1 ou varias OSs do Zap aqui..."></textarea>
     <div class="row">
       <button class="b-gray" onclick="pasteTxt()">Colar</button>
-      <button class="b-green" onclick="addOS()">+ Salvar OS</button>
+      <button class="b-green" onclick="addOS()">+ Salvar OS(s)</button>
     </div>
-    <div id="msg"></div>
-  </div>
-  <div class="tabs">
-    <button class="tab on" id="tList" onclick="goTab(0)">Lista</button>
-    <button class="tab" id="tMap" onclick="goTab(1)">Mapa</button>
-  </div>
-  <div id="boxMap" class="card" style="display:none">
-    <select id="mapPick" class="map-sel" onchange="showMapFrame()"></select>
-    <iframe id="gframe" loading="lazy" allowfullscreen></iframe>
-    <div id="routeBtn" style="margin-top:10px"></div>
-  </div>
-  <div id="boxList"></div>
-</div>
-<script>
+    <script>
 var C=String.fromCharCode;
-var URL_WA=C(104,116,116,112,115,58,47,47,119,97,46,109,101,47);
-var URL_GPS=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,115,101,97,114,99,104,47,63,97,112,105,61,49,38,113,117,101,114,121,61);
-var URL_DIR=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,100,105,114,47);
-var URL_EMB=C(104,116,116,112,115,58,47,47,109,97,112,115,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,63,113,61);
+var U_NOM=C(104,116,116,112,115,58,47,47,110,111,109,105,110,97,116,105,109,46,111,112,101,110,115,116,114,101,101,116,109,97,112,46,111,114,103,47,115,101,97,114,99,104,63,102,111,114,109,97,116,61,106,115,111,110,38,108,105,109,105,116,61,49,38,113,61);
+var U_WA=C(104,116,116,112,115,58,47,47,119,97,46,109,101,47);
+var U_GPS=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,115,101,97,114,99,104,47,63,97,112,105,61,49,38,113,117,101,114,121,61);
+var U_DIR=C(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109,47,109,97,112,115,47,100,105,114,47);
+var U_TILE=C(104,116,116,112,115,58,47,47,123,115,125,46,116,105,108,101,46,111,112,101,110,115,116,114,101,101,116,109,97,112,46,111,114,103,47,123,122,125,47,123,120,125,47,123,121,125,46,112,110,103);
 
-var db=JSON.parse(localStorage.getItem('rdb')||'[]');
+var db=JSON.parse(localStorage.getItem('rdb')||'[]'),map,layer,meM,myPos=null;
 if(localStorage.getItem('rcity'))document.getElementById('city').value=localStorage.getItem('rcity');
-
 function note(t){var m=document.getElementById('msg');m.textContent=t;setTimeout(function(){if(m.textContent===t)m.textContent=''},4000)}
+async function pasteTxt(){try{document.getElementById('txt').value=await navigator.clipboard.readText();note('Colado! Toque em Salvar OS(s).')}catch(e){note('Segure na caixa e toque em Colar.')}}
 
-async function pasteTxt(){
-  try{document.getElementById('txt').value=await navigator.clipboard.readText();note('Colado! Toque em Salvar OS.')}
-  catch(e){note('Toque na caixa acima e escolha Colar.')}
-}
-
-function parseZap(t){
-  var ls=t.split('\n').map(function(x){return x.trim()}).filter(Boolean),used={};
-  var nome='',end='',os='',tel='';
-  ls.forEach(function(l,i){
-    if(/^os\s*[:\-]?\s*\d+/i.test(l)){os=l.replace(/^os\s*[:\-]?\s*/i,'').trim();used[i]=1}
-    else{var d=l.replace(/\D/g,'');if(d.length>=10&&d.length<=13&&!used[i]){tel=d;used[i]=1}}
+function parseMultiZap(t){
+  var blocks=t.trim().split(/\n\s*\n+/).filter(Boolean);
+  var results=[];
+  blocks.forEach(function(blk){
+    var ls=blk.split('\n').map(function(x){return x.trim()}).filter(Boolean),used={},nome='',end='',os='',tels=[];
+    ls.forEach(function(l,i){
+      if(/^os\s*[:\-]?\s*\d+/i.test(l)){os=l.replace(/^os\s*[:\-]?\s*/i,'').trim();used[i]=1}
+      else{var d=l.replace(/\D/g,'');if(d.length>=10&&d.length<=13&&!used[i]){tels.push(d);used[i]=1}}
+    });
+    var rem=ls.filter(function(_,i){return!used[i]});
+    if(rem[0])nome=rem[0];
+    if(rem.length>1)end=rem.slice(1).join(', ');
+    if(nome||end)results.push({nome:nome,end:end,os:os,tels:tels});
   });
-  var rem=ls.filter(function(_,i){return!used[i]});
-  if(rem[0])nome=rem[0];
-  if(rem.length>1)end=rem.slice(1).join(', ');
-  return{nome:nome,end:end,os:os,tel:tel};
+  return results;
 }
 
-function addOS(){
-  var raw=document.getElementById('txt').value.trim();
-  if(!raw)return note('Cole o texto primeiro!');
-  var p=parseZap(raw);
-  if(!p.nome&&!p.end)return note('Texto invalido.');
-  db.unshift({id:Date.now(),nome:p.nome||'Sem nome',end:p.end||'Sem endereco',os:p.os||'S/N',tel:p.tel||'',done:false});
-  save();
-  document.getElementById('txt').value='';
-  note('Retirada salva com sucesso!');
+async function geo(end){
+  var c=document.getElementById('city').value.trim();
+  var clean=end.replace(/\b(casa|ap|apto|apartamento|bloco|fundos|n)\s*\w+/gi,'').trim();
+  var qList=[clean+', '+c+', Brasil',end+', '+c+', Brasil'];
+  for(var i=0;i<qList.length;i++){
+    try{var r=await fetch(U_NOM+encodeURIComponent(qList[i])),j=await r.json();if(j&&j[0])return{lat:+j[0].lat,lon:+j[0].lon}}catch(e){}
+  }
+  return null;
+}
+
+async function addOS(){
+  var raw=document.getElementById('txt').value.trim();if(!raw)return note('Cole o texto primeiro!');
+  var list=parseMultiZap(raw);if(!list.length)return note('Texto invalido.');
+  note('Salvando '+list.length+' OS(s) e marcando no mapa...');
+  for(var i=list.length-1;i>=0;i--){
+    var p=list[i];
+    var g=p.end?await geo(p.end):null;
+    db.unshift({id:Date.now()+i,nome:p.nome||'Sem nome',end:p.end||'Sem endereco',os:p.os||'S/N',tels:p.tels,tel:p.tels[0]||'',lat:g?g.lat:null,lon:g?g.lon:null,done:false});
+  }
+  save();document.getElementById('txt').value='';note(list.length+' retirada(s) salva(s)!');
 }
 
 function save(){localStorage.setItem('rdb',JSON.stringify(db));render()}
 function tog(id){db=db.map(function(x){return x.id===id?Object.assign({},x,{done:!x.done}):x});save()}
 function del(id){if(confirm('Apagar OS?')){db=db.filter(function(x){return x.id!==id});save()}}
 function fmtTel(t){return t.length===11?'('+t.slice(0,2)+') '+t.slice(2,7)+'-'+t.slice(7):t.length===10?'('+t.slice(0,2)+') '+t.slice(2,6)+'-'+t.slice(6):t}
-function zapUrl(t,n,o){var c=t.indexOf('55')===0?t:'55'+t;return URL_WA+c+'?text='+encodeURIComponent('Ola '+n+', tudo bem? Sou tecnico referente a retirada da OS '+o+'.')}
-function gpsUrl(e){return URL_GPS+encodeURIComponent(e+', '+document.getElementById('city').value)}
+function openZap(t,n,o){var c=t.indexOf('55')===0?t:'55'+t;window.open(U_WA+c+'?text='+encodeURIComponent('Ola '+n+', tudo bem? Sou tecnico referente a retirada da OS '+o+'.'),'_blank')}
+function openGps(e){window.open(U_GPS+encodeURIComponent(e+', '+document.getElementById('city').value),'_blank')}
+function openFullRoute(){
+  var city=document.getElementById('city').value.trim();
+  var stops=db.filter(function(x){return!x.done}).map(function(x){return encodeURIComponent(x.end+', '+city)}).join('/');
+  if(stops)window.open(U_DIR+'Minha+Localizacao/'+stops,'_blank');
+}
 
 function render(){
-  var p=db.filter(function(x){return!x.done}).length;
-  document.getElementById('cnt').textContent=p+' pendente'+(p===1?'':'s');
-  var box=document.getElementById('boxList');
-  box.innerHTML=db.length?db.map(function(x){return'<div class="card item '+(x.done?'done':'')+'"><div class="top"><b>'+x.nome+'</b><span class="os">OS: '+x.os+'</span></div><div class="addr">'+x.end+'</div><div class="acts">'+(x.tel?'<a class="a-zap" href="'+zapUrl(x.tel,x.nome,x.os)+'" target="_blank">Zap: '+fmtTel(x.tel)+'</a>':'')+'<a class="a-gps" href="'+gpsUrl(x.end)+'" target="_blank">Abrir GPS</a><button class="a-btn" onclick="tog('+x.id+')">'+(x.done?'Reabrir':'Concluir')+'</button><button class="a-del" onclick="del('+x.id+')">Excluir</button></div></div>'}).join(''):'<div class="card" style="text-align:center;color:#64748b">Nenhuma retirada salva.</div>';
-  updateMapSelect();
-}
-
-function updateMapSelect(){
-  var sel=document.getElementById('mapPick');
   var pend=db.filter(function(x){return!x.done});
-  if(!pend.length){
-    sel.innerHTML='<option value="">Nenhuma retirada pendente</option>';
-    return;
-  }
-  sel.innerHTML=pend.map(function(x,idx){
-    return '<option value="'+idx+'">'+x.nome+' - '+x.end+' (OS '+x.os+')</option>';
-  }).join('');
+  document.getElementById('cnt').textContent=pend.length+' pendente'+(pend.length===1?'':'s');
+  var box=document.getElementById('boxList');box.innerHTML='';
+  if(!db.length){box.innerHTML='<div class="card" style="text-align:center;color:#64748b">Nenhuma retirada salva.</div>'}
+  db.forEach(function(x){
+    var d=document.createElement('div');d.className='card item'+(x.done?' done':'');
+    d.innerHTML='<div class="top"><b>'+x.nome+'</b><span class="os">OS: '+x.os+'</span></div><div class="addr">'+x.end+'</div>';
+    var acts=document.createElement('div');acts.className='acts';
+    var ts=x.tels&&x.tels.length?x.tels:(x.tel?[x.tel]:[]);
+    ts.forEach(function(num,idx){
+      var bz=document.createElement('button');bz.className='a-zap';bz.textContent='Zap'+(ts.length>1?' '+(idx+1):'')+': '+fmtTel(num);
+      bz.onclick=function(){openZap(num,x.nome,x.os)};acts.appendChild(bz);
+    });
+    var bg=document.createElement('button');bg.className='a-gps';bg.textContent='Abrir GPS';bg.onclick=function(){openGps(x.end)};acts.appendChild(bg);
+    var bd=document.createElement('button');bd.className='a-btn';bd.textContent=x.done?'Reabrir':'Concluir';bd.onclick=function(){tog(x.id)};acts.appendChild(bd);
+    var bx=document.createElement('button');bx.className='a-del';bx.textContent='Excluir';bx.onclick=function(){del(x.id)};acts.appendChild(bx);
+    d.appendChild(acts);box.appendChild(d);
+  });
+  var rb=document.getElementById('routeBtn');rb.innerHTML='';
+  if(pend.length){var br=document.createElement('button');br.className='a-gps';br.style.width='100%';br.style.padding='12px';br.textContent='Abrir Rota Completa no Google Maps';br.onclick=openFullRoute;rb.appendChild(br)}
+  drawMap();
 }
 
-function showMapFrame(){
-  var pend=db.filter(function(x){return!x.done});
-  var city=document.getElementById('city').value.trim();
-  var idx=parseInt(document.getElementById('mapPick').value||'0',10);
-  var q=pend[idx]?(pend[idx].end+', '+city):city;
-  document.getElementById('gframe').src=URL_EMB+encodeURIComponent(q)+'&output=embed';
-  if(pend.length>=1){
-    var stops=pend.map(function(x){return encodeURIComponent(x.end+', '+city)}).join('/');
-    document.getElementById('routeBtn').innerHTML='<a class="a-gps" style="display:block;text-align:center;padding:12px" href="'+URL_DIR+'Minha+Localizacao/'+stops+'" target="_blank">Ver Rota Completa com Todos os Clientes no Google Maps</a>';
-  }else{
-    document.getElementById('routeBtn').innerHTML='';
-  }
+function trackGPS(){
+  if(!navigator.geolocation)return;
+  navigator.geolocation.watchPosition(function(pos){
+    myPos=[pos.coords.latitude,pos.coords.longitude];
+    if(map&&window.L){
+      if(!meM)meM=L.marker(myPos,{icon:L.divIcon({className:'',html:'<div class="me-dot"></div>',iconSize:[16,16],iconAnchor:[8,8]}),zIndexOffset:1000}).addTo(map).bindPopup('<b>Voce esta aqui</b>');
+      else meM.setLatLng(myPos);
+    }
+  },null,{enableHighAccuracy:true});
 }
-
-function goTab(m){
+function centerMe(){if(map&&myPos)map.setView(myPos,15);else alert('Ative o GPS do celular.')}
+async function goTab(m){
   document.getElementById('boxMap').style.display=m?'block':'none';
   document.getElementById('boxList').style.display=m?'none':'block';
   document.getElementById('tMap').classList.toggle('on',!!m);
   document.getElementById('tList').classList.toggle('on',!m);
-  if(m){updateMapSelect();showMapFrame();}
+  if(m){
+    if(!map&&window.L){map=L.map('map').setView([-22.9797,-49.8706],13);L.tileLayer(U_TILE,{attribution:'OSM'}).addTo(map);layer=L.layerGroup().addTo(map);trackGPS()}
+    for(var i=0;i<db.length;i++){if(!db[i].done&&(!db[i].lat||!db[i].lon)&&db[i].end){var g=await geo(db[i].end);if(g){db[i].lat=g.lat;db[i].lon=g.lon;localStorage.setItem('rdb',JSON.stringify(db))}}}
+    setTimeout(function(){if(map){map.invalidateSize();drawMap()}},150);
+  }
+}
+function drawMap(){
+  if(!map||!layer)return;layer.clearLayers();var pts=myPos?[myPos]:[];
+  db.filter(function(x){return!x.done&&x.lat&&x.lon}).forEach(function(x){
+    var m=L.marker([x.lat,x.lon]).addTo(layer);
+    m.bindTooltip(x.nome,{permanent:true,direction:'top',offset:[0,-28],className:'pin-lbl'});
+    var pop=document.createElement('div');pop.innerHTML='<b>'+x.nome+'</b><br>OS: '+x.os+'<br>'+x.end+'<br><br>';
+    var btn=document.createElement('button');btn.className='a-gps';btn.textContent='Navegar ate aqui';btn.onclick=function(){openGps(x.end)};
+    pop.appendChild(btn);m.bindPopup(pop);
+    pts.push([x.lat,x.lon]);
+  });
+  if(pts.length)map.fitBounds(pts,{padding:[35,35],maxZoom:15});
 }
 render();
 </script>
