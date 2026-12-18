@@ -6,9 +6,10 @@
 <title>Retiradas</title>
 <script>
 (function(){
-  var s = ['htt','ps://','unpkg','.com/leaflet@1.9.4/dist/leaflet'].join('');
-  document.write('<link rel="stylesheet" href="'+s+'.css"/>');
-  document.write('<script src="'+s+'.js"><\/script>');
+  var h = String.fromCharCode(104,116,116,112,115,58,47,47);
+  var u = h + 'unpkg' + '.com/leaflet@1.9.4/dist/leaflet';
+  document.write('<link rel="stylesheet" href="'+u+'.css"/>');
+  document.write('<script src="'+u+'.js"><\/script>');
 })();
 </script>
 <style>
@@ -63,6 +64,7 @@ button{border:0;border-radius:8px;padding:11px;font-weight:700;font-size:14px;cu
   <div id="boxList"></div>
 </div>
 <script>
+var H=String.fromCharCode(104,116,116,112,115,58,47,47);
 var db=JSON.parse(localStorage.getItem('rdb')||'[]'),map,layer;
 if(localStorage.getItem('rcity'))document.getElementById('city').value=localStorage.getItem('rcity');
 
@@ -89,7 +91,7 @@ function parseZap(t){
 async function geo(end){
   var c=document.getElementById('city').value.trim();
   var clean=end.replace(/\b(casa|ap|apto|apartamento|bloco|fundos)\s*\w+/gi,'').trim();
-  var api=['htt','ps://nominatim.openstreet','map.org/search?format=json&limit=1&q='].join('');
+  var api=H+'nominatim'+'.openstreetmap.org/search?format=json&limit=1&q=';
   var list=[clean+', '+c+', Brasil',end+', '+c+', Brasil'];
   for(var i=0;i<list.length;i++){
     try{
@@ -119,8 +121,8 @@ function save(){localStorage.setItem('rdb',JSON.stringify(db));render()}
 function tog(id){db=db.map(function(x){return x.id===id?Object.assign({},x,{done:!x.done}):x});save()}
 function del(id){if(confirm('Apagar OS?')){db=db.filter(function(x){return x.id!==id});save()}}
 function fmtTel(t){return t.length===11?'('+t.slice(0,2)+') '+t.slice(2,7)+'-'+t.slice(7):t.length===10?'('+t.slice(0,2)+') '+t.slice(2,6)+'-'+t.slice(6):t}
-function zapUrl(t,n,o){var c=t.indexOf('55')===0?t:'55'+t;return['htt','ps://wa','.me/',c,'?text='].join('')+encodeURIComponent('Ola '+n+', tudo bem? Sou tecnico referente a retirada da OS '+o+'.')}
-function gpsUrl(e){return['htt','ps://www.goo','https://gle.com'].join('')+encodeURIComponent(e+', '+document.getElementById('city').value)}
+function zapUrl(t,n,o){var c=t.indexOf('55')===0?t:'55'+t;return H+'wa'+'.me/'+c+'?text='+encodeURIComponent('Ola '+n+', tudo bem? Sou tecnico referente a retirada da OS '+o+'.')}
+function gpsUrl(e){return H+'www.'+'https://google.com(e+', '+document.getElementById('city').value)}
 
 function render(){
   var p=db.filter(function(x){return!x.done}).length;
@@ -138,7 +140,7 @@ function goTab(m){
   if(m){
     if(!map&&window.L){
       map=L.map('map').setView([-22.9797,-49.8706],13);
-      var tile=['htt','ps://{s}.tile.openstreet','map.org/{z}/{x}/{y}.png'].join('');
+      var tile=H+'{s}.tile.'+'openstreetmap.org/{z}/{x}/{y}.png';
       L.tileLayer(tile,{attribution:'OSM'}).addTo(map);
       layer=L.layerGroup().addTo(map);
     }
